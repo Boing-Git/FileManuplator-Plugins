@@ -2,20 +2,38 @@
 
 FileManipulator supports simple, declarative TOML plugins. Anyone can create powerful custom conversion pipelines by simply explaining the steps the file needs to go through.
 
-Drop any `.toml` file into `~/.local/share/filemanuplator/plugins/` and it will instantly become available as a conversion target.
+Drop any `.toml` file into `~/.local/share/filemanuplator/plugins/` and its target is offered the next time you choose a file. A plugin that adds its own tab may need the app to be restarted. A file with a mistake in it isn't loaded: **Plugins & Marketplace** lists it with the reason.
+
+## The plugins in this repository
+
+| File | Target | What it does | Needs |
+| --- | --- | --- | --- |
+| `chd_compressor.toml` | `chd_compress` | Disc images (ISO, BIN/CUE) to CHD | `chdman` |
+| `csv_splitter.toml` | `csv_split` | A CSV into files of 100,000 rows, header kept | |
+| `discord_splitter.toml` | `discord_split` | Any file into 24 MB parts | |
+| `discord_join.toml` | `discord_join` | `.part` files back into one | |
+| `fat32_splitter.toml` | `fat32_split` | Files over 3.9 GB into parts a FAT32 drive takes | |
+| `html_runner.toml` | its own tab | Runs an HTML page in a phone-sized frame | |
+| `media_renamer.toml` | `media_clean_names` | Takes release and codec tags out of video names | |
+| `mp4_optimizer.toml` | `mp4_optimize` | Video to H.264 MP4 | `ffmpeg` |
+| `par2_protector.toml` | `par2_protect` | A SHA-256 checksum and PAR2 recovery files | `par2` |
+| `photoforge.toml` | `photoforge`, and its own tab | Crops, resizes and compresses photos | |
+| `smart_sorter.toml` | `smart_sort` | Copies files into folders by type | |
+| `video_trimmer.toml` | `video_trim`, and its own tab | Cuts a clip out of a video | `ffmpeg` |
+| `webp_privacy_optimizer.toml` | `webp_strip_exif` | Images to WebP without EXIF data | ImageMagick (`magick`) |
 
 ## Structure of a TOML Plugin
 
 A basic plugin requires a `plugin` metadata table, a `target` name, the `mime_types` it accepts, and a `pipeline` definition containing process steps.
 
 ```toml
+target = "discord_split"
+mime_types = ["*/*"]
+
 [plugin]
 name = "Discord Split"
 version = "1.0"
 description = "Splits large files into chunks"
-
-target = "discord_split"
-mime_types = ["*/*"]
 
 [[pipeline.process]]
 step = 1
@@ -23,6 +41,8 @@ action = "split_bytes"
 chunk_size = "24M"
 output_pattern = "{output.dir}/{file.name}.part"
 ```
+
+`target` and `mime_types` must come first, above `[plugin]`. In TOML everything under a `[header]` belongs to that header, so written lower down they are not found and the plugin is refused. A plugin that is only a tab needs neither.
 
 ## Syntax Guide: Every Character Explained (For Absolute Beginners)
 
@@ -42,7 +62,7 @@ If you are creating or modifying a plugin for your project, you **must** use the
 * **Example:** `pipeline.process` or `{file.name}`
 * **What it means:** The dot means "belongs to" or "inside of".
 * **When to use it:** When writing `[[pipeline.process]]`, the dot tells the app that the `process` steps belong *inside* the main `pipeline`. When writing `{file.name}`, it tells the app you want the `name` that belongs to the `file`.
-* **Should you use it?** Yes, you must write it exactly as shown. `pipeline process` (with a space) will crash the app.
+* **Should you use it?** Yes, you must write it exactly as shown. With `pipeline process` (a space) the plugin won't load.
 
 ### 3. `=` (The Equals Sign)
 * **Example:** `action = "copy"`
@@ -54,8 +74,8 @@ If you are creating or modifying a plugin for your project, you **must** use the
 * **Example:** `"magick"` or `"3900M"`
 * **What it means:** Double quotes tell the computer: *"This is a piece of text, read it exactly as written."* (In coding, this is called a String).
 * **When to use it:** You must wrap almost everything on the right side of the `=` in double quotes. 
-  * **Exceptions:** Pure numbers (like `step = 1`) do NOT need quotes. But if a number has letters in it (like `"3900M"` for 3900 Megabytes), it counts as text and **must** have double quotes.
-* **Should you use it?** Yes! If you forget the double quotes around text, the app will instantly crash.
+  * **Exceptions:** `step = 1`, the numbers of a widget (`min`, `max` and so on) and `true` or `false` do NOT need quotes. The settings of a step do, even when they are only a number: `width = "800"`, `chunk_size = "100000"`. But if a number has letters in it (like `"3900M"` for 3900 Megabytes), it counts as text and **must** have double quotes.
+* **Should you use it?** Yes! If you forget the double quotes around text, the plugin won't load.
 
 ### 5. `[ , ]` (Square Brackets with Commas)
 * **Example:** `mime_types = ["image/png", "image/jpeg"]`
@@ -165,7 +185,28 @@ max_kb = "{target_size}"
 ```
 * `fit`: **contain** keeps the whole picture inside `width` × `height`, **cover** fills it exactly and trims the overflow, **stretch** fills it exactly and distorts.
 * `max_kb`: picks the highest JPEG quality whose file fits in that many KiB. It only applies when the output is a JPEG; lossless formats are saved as they are.
-* The output format comes from the output file's extension (or `format = "png"`).
+* The output format comes from the output file's extension.
+
+### Other image steps (built in)
+`export_image` covers most needs. These do one thing each, also without an external program. All take `target_file` and `output_file`, and the output format comes from the output file's extension.
+
+| Action | Settings | What it does |
+| --- | --- | --- |
+| `resize` | `width`, `height`, optional `filter_type` (`lanczos3`, `catmullrom`, `triangle`, `gaussian`, `nearest`) | Exactly that size, so it can distort |
+| `rotate` | `degrees`: `"90"`, `"180"` or `"270"` | Turns the image clockwise |
+| `adjust` | `brightness` (a whole number), `contrast` (a number), either or both | Below zero is darker or flatter. `adjust_brightness` and `adjust_contrast` are the same action |
+| `crop_image_visually` | `crop_data`: `WxH+X+Y`, e.g. from an `image_canvas` | Cuts out that part |
+| `convert_format` | None | Saves the image in another format |
+
+```toml
+[[pipeline.process]]
+step = 1
+action = "resize"
+target_file = "{file.path}"
+output_file = "{output.path}"
+width = "800"
+height = "600"
+```
 
 ### `copy`
 Copies the input file to a destination.
@@ -195,7 +236,7 @@ action = "join_bytes"
 ```
 
 ### `checksum`
-Generates a hash of the file.
+Writes the SHA-256 hash of the file. `sha256` is the only algorithm it knows, and `algorithm` must be given.
 ```toml
 [[pipeline.process]]
 step = 1
@@ -205,19 +246,27 @@ destination = "{output.dir}/{file.name}.sha256"
 ```
 
 ### `regex_copy`
-Copies the file into `{output.dir}`, renaming it by applying a list of regex replacements to the file name in order. Replacements may use variables such as `{file.ext}`.
+Copies the file into `{output.dir}`, renaming it by applying a list of regex replacements to the file name in order. Replacements may use variables such as `{file.ext}`. The rules see the extension too, so this example takes it off first and puts it back at the end.
 ```toml
 [[pipeline.process]]
 step = 1
 action = "regex_copy"
 
 [[pipeline.process.rules]]
+pattern = "\\.[^.]+$"
+replacement = ""
+
+[[pipeline.process.rules]]
 pattern = "\\."
 replacement = " "
 
 [[pipeline.process.rules]]
-pattern = "\\b(1080p|x264)\\b.*"
+pattern = "\\s*\\b(1080p|x264)\\b.*"
 replacement = ""
+
+[[pipeline.process.rules]]
+pattern = "$"
+replacement = ".{file.ext}"
 ```
 
 ### `split_csv`
@@ -258,11 +307,22 @@ text = "echo 'Hello World'\n"
 executable = true
 ```
 
+### `create_directories`
+Makes folders, with any missing folder above them. Give a list as `paths`, or a single one as `target_dir`.
+```toml
+[[pipeline.process]]
+step = 1
+action = "create_directories"
+paths = ["{output.dir}/images", "{output.dir}/video"]
+```
+
 ### `delete`
-Deletes a file (useful for cleaning up temporary scripts or old chunks after a pipeline).
+Deletes a file, or a folder with everything in it (useful for cleaning up temporary scripts or old chunks after a pipeline).
+
+**Always set `target_file`.** Without it, this step deletes the input file itself.
 ```toml
 [[pipeline.process]]
 step = 1
 action = "delete"
-target_path = "{file.dir}/temp.txt"
+target_file = "{file.dir}/temp.txt"
 ```
