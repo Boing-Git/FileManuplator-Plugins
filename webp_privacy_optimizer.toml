@@ -10,5 +10,12 @@ description = "Converts images to WebP and strips sensitive EXIF metadata (GPS, 
 [[pipeline.process]]
 step = 1
 action = "magick"
+condition = "'{file.ext}' != 'webp'"
 args = "'{file.path}' -strip -quality 85 '{output.dir}/{file.stem}.webp'"
 
+[[pipeline.process]]
+step = 2
+action = "magick"
+condition = "'{file.ext}' == 'webp'"
+# Its own name, or saving next to the original would write over it.
+args = "'{file.path}' -strip -quality 85 '{output.dir}/{file.stem}-clean.webp'"

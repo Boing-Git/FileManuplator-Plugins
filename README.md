@@ -319,7 +319,7 @@ paths = ["{output.dir}/images", "{output.dir}/video"]
 ### `delete`
 Deletes a file, or a folder with everything in it (useful for cleaning up temporary scripts or old chunks after a pipeline).
 
-**Always set `target_file`.** Without it, this step deletes the input file itself.
+**Always set `target_file`.** FileManuplator 0.1.1 and older delete the input file itself when it is missing. Newer versions refuse the step.
 ```toml
 [[pipeline.process]]
 step = 1

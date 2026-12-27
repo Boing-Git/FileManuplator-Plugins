@@ -10,5 +10,12 @@ description = "Re-encodes and compresses videos to web-optimized H.264 MP4 forma
 [[pipeline.process]]
 step = 1
 action = "ffmpeg"
+condition = "'{file.ext}' != 'mp4'"
 args = "-i '{file.path}' -c:v libx264 -preset fast -crf 23 -c:a aac -b:a 128k -map 0:v:0 -map 0:a:0? '{output.dir}/{file.stem}.mp4'"
 
+[[pipeline.process]]
+step = 2
+action = "ffmpeg"
+condition = "'{file.ext}' == 'mp4'"
+# Its own name, or ffmpeg refuses to save next to the original.
+args = "-i '{file.path}' -c:v libx264 -preset fast -crf 23 -c:a aac -b:a 128k -map 0:v:0 -map 0:a:0? '{output.dir}/{file.stem}-optimized.mp4'"

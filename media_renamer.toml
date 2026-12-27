@@ -10,6 +10,11 @@ description = "Sanitizes release & codec tags from video filenames for Plex/Jell
 [[pipeline.process]]
 step = 1
 action = "regex_copy"
+# The extension comes off first and goes back on last, so no rule can touch it.
+[[pipeline.process.rules]]
+pattern = "\\.[^.]+$"
+replacement = ""
+
 [[pipeline.process.rules]]
 pattern = "\\."
 replacement = " "
